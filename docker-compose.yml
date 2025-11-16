@@ -1,0 +1,62 @@
+version: '3.9'
+
+services:
+  # CacheDB Server
+  cachedb-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cachedb-server
+    ports:
+      - "6379:6379"
+    environment:
+      SERVER_PORT: 6379
+      DATA_DIR: /app/data
+    volumes:
+      - cachedb-data:/app/data
+      - ./config.json:/app/config.json:ro
+    networks:
+      - cachedb-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "6379"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  # Flask Web Interface
+  cachedb-web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    container_name: cachedb-web
+    ports:
+      - "5000:5000"
+    environment:
+      FLASK_APP: app.py
+      FLASK_ENV: production
+      SERVER_HOST: cachedb-server
+      SERVER_PORT: 6379
+    depends_on:
+      cachedb-server:
+        condition: service_healthy
+    volumes:
+      - ./web_interface:/app
+    networks:
+      - cachedb-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  cachedb-data:
+    driver: local
+
+networks:
+  cachedb-network:
+    driver: bridge

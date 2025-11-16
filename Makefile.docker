@@ -1,0 +1,88 @@
+.PHONY: help build up down logs clean rebuild dev stop restart ps health
+
+COMPOSE = docker-compose
+COMPOSE_DEV = docker-compose -f docker-compose.dev.yml
+
+help: ## Show this help message
+	@echo "CacheDB Docker Commands"
+	@echo "======================"
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'
+
+build: ## Build Docker images
+	$(COMPOSE) build --no-cache
+
+rebuild: ## Clean rebuild of all images
+	$(COMPOSE) down
+	docker system prune -f
+	$(COMPOSE) build --no-cache
+
+up: ## Start all services
+	$(COMPOSE) up -d
+
+down: ## Stop all services
+	$(COMPOSE) down
+
+logs: ## View logs from all services
+	$(COMPOSE) logs -f
+
+logs-server: ## View server logs
+	$(COMPOSE) logs -f cachedb-server
+
+logs-web: ## View web interface logs
+	$(COMPOSE) logs -f cachedb-web
+
+clean: ## Remove stopped containers and unused images
+	docker system prune -f
+
+ps: ## Show running containers
+	$(COMPOSE) ps
+
+stop: ## Stop all services
+	$(COMPOSE) stop
+
+start: ## Start stopped services
+	$(COMPOSE) start
+
+restart: ## Restart all services
+	$(COMPOSE) restart
+
+health: ## Check health status of services
+	@echo "CacheDB Server Health:"
+	@docker inspect --format='{{.State.Health.Status}}' cachedb-server 2>/dev/null || echo "Container not running"
+	@echo "\nWeb Interface Health:"
+	@docker inspect --format='{{.State.Health.Status}}' cachedb-web 2>/dev/null || echo "Container not running"
+
+dev: ## Start in development mode with live reload
+	$(COMPOSE_DEV) up -d
+
+dev-logs: ## View development mode logs
+	$(COMPOSE_DEV) logs -f
+
+dev-down: ## Stop development mode services
+	$(COMPOSE_DEV) down
+
+shell-server: ## Open shell in server container
+	docker exec -it cachedb-server /bin/bash
+
+shell-web: ## Open shell in web container
+	docker exec -it cachedb-web /bin/bash
+
+verify: ## Verify Docker and Docker Compose installation
+	@echo "Docker version:"
+	@docker --version
+	@echo "\nDocker Compose version:"
+	@docker-compose --version
+
+info: ## Display CacheDB Docker information
+	@echo "CacheDB Docker Information"
+	@echo "=========================="
+	@echo "\nServices:"
+	@echo "  Web Interface: http://localhost:5000"
+	@echo "  Server: localhost:6379"
+	@echo "\nUseful commands:"
+	@echo "  make up          - Start services"
+	@echo "  make down        - Stop services"
+	@echo "  make logs        - View logs"
+	@echo "  make dev         - Development mode"
+	@echo "  make shell-web   - Access web container"
+	@echo "  make shell-server - Access server container"

@@ -1,0 +1,66 @@
+version: '3.9'
+
+# Development version with hot-reload and debugging enabled
+services:
+  # CacheDB Server with build debugging
+  cachedb-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cachedb-server-dev
+    ports:
+      - "6379:6379"
+    environment:
+      SERVER_PORT: 6379
+      DATA_DIR: /app/data
+      DEBUG: "1"
+    volumes:
+      - cachedb-data:/app/data
+      - ./config.json:/app/config.json:ro
+      - ./src:/build/src:ro
+      - ./include:/build/include:ro
+    networks:
+      - cachedb-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "6379"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  # Flask Web Interface with live reload
+  cachedb-web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    container_name: cachedb-web-dev
+    ports:
+      - "5000:5000"
+    environment:
+      FLASK_APP: app.py
+      FLASK_ENV: development
+      SERVER_HOST: cachedb-server
+      SERVER_PORT: 6379
+    depends_on:
+      cachedb-server:
+        condition: service_healthy
+    volumes:
+      - ./web_interface:/app
+    networks:
+      - cachedb-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  cachedb-data:
+    driver: local
+
+networks:
+  cachedb-network:
+    driver: bridge
